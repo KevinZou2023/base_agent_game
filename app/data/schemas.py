@@ -113,7 +113,7 @@ class XiangyunshaParameters(BaseModel):
 
     # 薯莨浸染
     shuliang_concentration: float = Field(default=0.5, ge=0.0, le=1.0, description="薯莨汁浓度 (0-1)")
-    dye_cycles: int = Field(default=6, ge=0, le=30, description="浸染次数")
+    dye_cycles: int = Field(default=4, ge=0, le=30, description="浸染次数")
     dye_water_temp: float = Field(default=25.0, ge=0.0, le=80.0, description="染液水温 (摄氏度)")
 
     # 晒莨 (sun-drying after dye)
@@ -123,7 +123,7 @@ class XiangyunshaParameters(BaseModel):
     # 过乌
     wu_mud_thickness: float = Field(default=0.5, ge=0.0, le=1.0, description="过乌泥浆涂抹厚度 (0-1)")
     wu_duration_minutes: float = Field(default=30.0, ge=0.0, le=180.0, description="过乌停留时间(分钟)")
-    wu_apply_count: int = Field(default=1, ge=0, le=10, description="过乌涂抹次数")
+    wu_apply_count: int = Field(default=2, ge=0, le=10, description="过乌涂抹次数")
 
     # 水洗 / 晾晒
     wash_water_temp: float = Field(default=20.0, ge=0.0, le=60.0, description="水洗水温(摄氏度)")
@@ -283,4 +283,163 @@ class PlayerState(BaseModel):
     parameters: XiangyunshaParameters = Field(default_factory=XiangyunshaParameters)
     task_theme: Optional[str] = None  # e.g. "端午 · 红褐黑亮方巾"
     target_pattern: Optional[str] = None
+    target_pattern_id: Optional[str] = None
+    pattern_image_url: Optional[str] = None
     history: list[LearningEvent] = Field(default_factory=list)
+
+
+# ---------------------------------------------------------------------------
+# Agent I/O (what the master Agent returns to the caller / API layer)
+# ---------------------------------------------------------------------------
+
+
+class AgentResponse(BaseModel):
+    """Structured output of one MasterAgent.respond() call."""
+
+    master_reply: str = Field(description="师傅口语化反馈（面向玩家）")
+    risk_tags: list[str] = Field(default_factory=list)
+    hint_type: str = Field(default="explicit", description="explicit/probe/warn/encourage/silent")
+    intervention_level: int = Field(default=1, ge=0, le=3)
+    recommended_actions: list[str] = Field(default_factory=list)
+    knowledge_used: list[str] = Field(
+        default_factory=list,
+        description="检索命中的知识 id 列表（透明化，方便复盘）",
+    )
+    operation_summary: str = ""
+    stage: GameStage = GameStage.TASK
+    debug: dict[str, Any] = Field(default_factory=dict)
+
+
+# ---------------------------------------------------------------------------
+# HTTP API request / response models (used by FastAPI routes)
+# ---------------------------------------------------------------------------
+
+
+class MasterChatRequest(BaseModel):
+    """POST /api/v1/master/chat body."""
+
+    player_state: PlayerState
+    message: Optional[str] = None
+    operation_event: Optional[dict[str, Any]] = None
+    npc_id: Optional[str] = None  # NPC 标识符，用于个性化人设
+
+
+class ArtworkGenerateRequest(BaseModel):
+    """POST /api/v1/artwork/generate body."""
+
+    player_id: str
+    parameters: XiangyunshaParameters
+    task_theme: Optional[str] = None
+    target_pattern: Optional[str] = None
+    target_pattern_id: Optional[str] = None
+    pattern_image_url: Optional[str] = None
+    generation_seed: Optional[int] = None
+
+
+class ArtworkGenerateResponse(BaseModel):
+    artwork_id: str
+    image_url: str = Field(description="本地静态资源 URL，例如 /static/images/art_001.png")
+    original_image_url: Optional[str] = Field(default=None, description="通义万相返回的原始 URL")
+    prompt_used: str
+    negative_prompt: str
+    style_tags: list[str] = Field(default_factory=list)
+    quality_hint: str = "high"
+    model: Optional[str] = None
+    seed: Optional[int] = None
+    pattern_image_url: Optional[str] = None
+    status: str = "done"
+    parameters: XiangyunshaParameters
+    rule_check_passed: bool = True
+    risk_tags: list[str] = Field(default_factory=list)
+    created_at: datetime
+
+
+class ScoringEvaluateRequest(BaseModel):
+    artwork_id: str
+    parameters: XiangyunshaParameters
+    task_theme: Optional[str] = None
+    recent_risk_tags: list[str] = Field(default_factory=list)
+
+
+class ArtworkSummary(BaseModel):
+    artwork_id: str
+    task_theme: Optional[str] = None
+    image_url: Optional[str] = None
+    status: str
+    created_at: datetime
+
+
+class UserStateResponse(BaseModel):
+    player_id: str
+    nickname: str
+    level: str
+    created_at: datetime
+    artworks: list[ArtworkSummary] = Field(default_factory=list)
+    recent_risk_tags: list[str] = Field(default_factory=list)
+
+
+class UserStateUpdate(BaseModel):
+    nickname: Optional[str] = None
+    level: Optional[str] = None
+
+
+class ErrorResponse(BaseModel):
+    detail: str
+    code: str = "internal_error"
+
+
+# ---------------------------------------------------------------------------
+# Event system (sub-goal 2: AI random events)
+# ---------------------------------------------------------------------------
+
+
+class EventTriggerType(str, Enum):
+    TIME_BASED = "time_based" # 每 N 分钟真实时间触发
+    CRAFT_RISK = "craft_risk"         # 同 risk_tag 出现 ≥N 次
+    QUEST_PROGRESS = "quest_progress" # 任务步骤到达指定位置
+    WEATHER_CHANGE = "weather_change" # 天气变化时
+    RANDOM = "random"                 # 无条件随机概率
+
+
+class GameEvent(BaseModel):
+    """一个可触发的事件模板（存储在 data/events/*.json）。"""
+
+    event_id: str = Field(description="唯一标识，如 evt_ahua_storm_warning")
+    event_type: str = Field(description="事件类型，如 weather_warning / villager_request / craft_tip")
+    trigger_type: EventTriggerType
+    trigger_conditions: dict[str, Any] = Field(
+        default_factory=dict,
+        description="触发条件，如 {\"weather\": \"rainy\", \"quest_step\": 2}",
+    )
+    npc_id: Optional[str] = Field(default=None, description="关联的 NPC ID")
+    location: Optional[str] = Field(default=None, description="事件所属场景，如 village / mountain")
+    priority: int = Field(default=1, ge=0, description="优先级，高值优先触发")
+    cooldown_minutes: Optional[int] = Field(default=None, description="触发后多少分钟内不重复")
+    base_messages: list[str] = Field(
+        default_factory=list,
+        description="事件默认对话（当 LLM 生成失败时 fallback 用）",
+    )
+    effects: dict[str, Any] = Field(
+        default_factory=dict,
+        description="触发后影响，如 {\"affinity_npc\": 5}",
+    )
+
+
+class PendingEvent(BaseModel):
+    """返回给前端的待处理事件（包含 AI生成的对话）。"""
+
+    event_id: str
+    event_type: str
+    npc_id: Optional[str]
+    location: Optional[str]
+    priority: int
+    messages: list[str] = Field(default_factory=list, description="AI生成的对话行")
+    effects: dict[str, Any] = Field(default_factory=dict)
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+
+
+class TriggerCheckResult(BaseModel):
+    """事件调度器单次 tick 的评估结果。"""
+
+    eligible_events: list[GameEvent] = Field(default_factory=list)
+    player_state_snapshot: PlayerState

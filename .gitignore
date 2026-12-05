@@ -28,6 +28,9 @@ data/raw/
 data/processed/*.bak
 data/processed/*.tmp
 
+# Figma design cache (API dumps + rendered refs, may be large)
+.figma-cache/
+
 # IDE / OS
 .idea/
 .vscode/
@@ -43,3 +46,15 @@ htmlcov/
 # Logs
 *.log
 logs/
+
+# Unity generated caches
+**/[Ll]ibrary/
+**/[Tt]emp/
+**/[Oo]bj/
+**/[Ll]ogs/
+**/[Uu]ser[Ss]ettings/
+
+# Scratch / temp assets (calibration screenshots, throwaway pngs, etc.)
+tmp_*
+/.codex_deploy/
+/.ssh_known_hosts_tmp

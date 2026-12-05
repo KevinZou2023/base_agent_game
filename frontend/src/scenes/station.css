@@ -1,0 +1,101 @@
+/* Shared styling for craft stations (采薯莨 / 捞河泥过滤 / 晒莨). */
+.st-title {
+  font-family: var(--font-title);
+  font-weight: 900;
+  font-size: 130px;
+  letter-spacing: 20px;
+  color: #2a1a0c;
+  display: grid;
+  place-items: center;
+  text-shadow: 0 3px 10px rgba(245, 235, 210, 0.7);
+}
+.st-sub {
+  font-family: var(--font-brush);
+  font-size: 50px;
+  color: #6d5c48;
+  display: grid;
+  place-items: center;
+  text-shadow: 0 2px 6px rgba(245, 235, 210, 0.85);
+}
+
+.st-basket {
+  background: rgba(239, 232, 218, 0.92);
+  border-radius: 28px;
+  box-shadow: inset 0 0 0 6px #837664, 0 8px 18px rgba(40, 28, 12, 0.3);
+  padding: 24px 30px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.st-basket-title {
+  font-family: var(--font-brush);
+  font-size: 46px;
+  color: #543f27;
+}
+.st-basket-count {
+  font-family: var(--font-ui);
+  font-size: 56px;
+  color: #6d5c48;
+}
+.st-basket-count b {
+  color: #4a8c5a;
+  font-size: 64px;
+}
+.st-chips {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.st-result {
+  background: rgba(242, 228, 197, 0.97);
+  border-radius: 40px;
+  box-shadow: inset 0 0 0 7px #837664, 0 16px 40px rgba(40, 28, 12, 0.45);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  padding: 56px;
+  animation: st-rise 0.3s ease-out;
+}
+@keyframes st-rise {
+  from { opacity: 0; transform: translateY(30px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.st-result-title {
+  font-family: var(--font-title);
+  font-weight: 900;
+  font-size: 92px;
+  color: #2a1a0c;
+}
+.st-result-line {
+  font-family: var(--font-ui);
+  font-size: 58px;
+  color: #543f27;
+}
+.st-strong {
+  color: #4a8c5a;
+  font-size: 70px;
+}
+.st-result-master {
+  font-family: var(--font-ui);
+  font-size: 48px;
+  color: #6d5c48;
+  max-width: 1160px;
+  text-align: center;
+  line-height: 1.5;
+}
+.st-result-btn {
+  margin-top: 12px;
+  background: #543f27;
+  color: #ebe5d7;
+  font-family: var(--font-brush);
+  font-size: 58px;
+  padding: 22px 76px;
+  border-radius: 22px;
+  box-shadow: inset 0 0 0 5px rgba(235, 229, 215, 0.5), 0 8px 18px rgba(40, 28, 12, 0.4);
+  transition: filter 0.12s ease, transform 0.08s ease;
+}
+.st-result-btn:hover { filter: brightness(1.12); }
+.st-result-btn:active { transform: translateY(3px); }
